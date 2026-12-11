@@ -8,6 +8,7 @@ import com.durgasoft.employee.entity.Employee;
 @Repository
 public interface EmployeeRepository extends JpaRepository<Employee, Long> {
 	
+	boolean existsByEmail(String email);
 	
 
 }

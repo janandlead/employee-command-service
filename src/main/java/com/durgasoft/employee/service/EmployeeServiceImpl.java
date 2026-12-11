@@ -8,12 +8,16 @@ import com.durgasoft.employee.dto.EmployeeRequestDto;
 import com.durgasoft.employee.dto.EmployeeResponseDto;
 import com.durgasoft.employee.repository.EmployeeRepository;
 import com.durgasoft.employee.entity.Employee;
+import com.durgasoft.employee.exception.DuplicateEmployeeException;
+import com.durgasoft.employee.exception.EmployeeNotFoundException;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /** Repository-backed implementation of employee command operations. */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class EmployeeServiceImpl implements EmployeeService {
 
 	private final EmployeeRepository employeeRepository;
@@ -21,11 +25,20 @@ public class EmployeeServiceImpl implements EmployeeService {
 	/**
 	 * {@inheritDoc}
 	 *
-	 * <p>Copies the request fields into a new entity and builds the
-	 * response from the entity returned by the repository's save operation.
+	 * <p>
+	 * Copies the request fields into a new entity and builds the response from the
+	 * entity returned by the repository's save operation.
 	 */
 	@Override
 	public EmployeeResponseDto createEmployee(EmployeeRequestDto employeeRequestDto) {
+	
+		log.info("Started EmployeeServiceImpl -> createEmployee");
+		
+		boolean emailExist= employeeRepository.existsByEmail(employeeRequestDto.getEmail());
+		if(emailExist) {
+			throw new DuplicateEmployeeException("Employee already exists with email: "+employeeRequestDto.getEmail());
+		
+		}
 
 		// 1. Build the Employee entity from the request DTO
 
@@ -49,6 +62,8 @@ public class EmployeeServiceImpl implements EmployeeService {
 		employeeResponseDto.setEmail(emp.getEmail());
 		employeeResponseDto.setDept(emp.getDept());
 		employeeResponseDto.setId(emp.getId());
+		
+		log.info("Ending of EmployeeServiceImpl -> createEmployee");
 
 		return employeeResponseDto;
 	}
@@ -56,83 +71,78 @@ public class EmployeeServiceImpl implements EmployeeService {
 	/**
 	 * {@inheritDoc}
 	 *
-	 * <p>Loads the entity by ID, sets its email, and builds the response
-	 * from the saved entity's ID and email.
+	 * <p>
+	 * Loads the entity by ID, sets its email, and builds the response from the
+	 * saved entity's ID and email.
 	 */
 	@Override
 	public EmployeeResponseDto updateEmployee(Long id, EmployeeRequestDto employeeRequestDto) {
 		// Will check employee avialability
 		Employee employee = employeeRepository.findById(id)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
+				.orElseThrow(() -> new EmployeeNotFoundException("Employee Not Found with id:" + id));
 
 		employee.setEmail(employeeRequestDto.getEmail());
 
 		Employee updatedEmp = employeeRepository.save(employee);
 
-		return EmployeeResponseDto.builder()
-				.id(updatedEmp.getId())
-				.email(updatedEmp.getEmail())
-				.build();
+		return EmployeeResponseDto.builder().id(updatedEmp.getId()).email(updatedEmp.getEmail()).build();
 
 	}
 
 	/**
 	 * {@inheritDoc}
 	 *
-	 * <p>Passes the loaded entity to the repository's delete operation.
+	 * <p>
+	 * Passes the loaded entity to the repository's delete operation.
 	 */
 	@Override
 	public void deleteEmployee(Long id) {
-		
-		Employee employee=employeeRepository.findById(id)
-				.orElseThrow(()->new  ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
-		
+
+		Employee employee = employeeRepository.findById(id)
+				.orElseThrow(() ->  new EmployeeNotFoundException("Employee Not Found with id:" + id));
+
 		employeeRepository.delete(employee);
 	}
 
 	/**
 	 * {@inheritDoc}
 	 *
-	 * <p>Checks each patchable field individually, saves the modified
-	 * entity, and maps all employee fields from the saved entity.
+	 * <p>
+	 * Checks each patchable field individually, saves the modified entity, and maps
+	 * all employee fields from the saved entity.
 	 */
 	@Override
 	public EmployeeResponseDto patchEmployee(Long id, EmployeeRequestDto employeeRequestDto) {
-	
-		Employee employee=employeeRepository.findById(id)
-				.orElseThrow(()->new  ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
-		
-		
-		if(employeeRequestDto.getFirstName()!=null) {
+
+		Employee employee = employeeRepository.findById(id)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
+
+		if (employeeRequestDto.getFirstName() != null) {
 			employee.setFirstName(employeeRequestDto.getFirstName());
 		}
-		
-		if(employeeRequestDto.getLastName()!=null) {
+
+		if (employeeRequestDto.getLastName() != null) {
 			employee.setLastName(employeeRequestDto.getLastName());
 		}
-		
-		if(employeeRequestDto.getEmail()!=null) {
+
+		if (employeeRequestDto.getEmail() != null) {
 			employee.setEmail(employeeRequestDto.getEmail());
 		}
-		
-		if(employeeRequestDto.getSalary()!=null) {
+
+		if (employeeRequestDto.getSalary() != null) {
 			employee.setSalary(employeeRequestDto.getSalary());
 		}
-		
-		if(employeeRequestDto.getDept()!=null) {
+
+		if (employeeRequestDto.getDept() != null) {
 			employee.setDept(employeeRequestDto.getDept());
 		}
-		
-		Employee updatedEmployee= employeeRepository.save(employee);
-		
-		return EmployeeResponseDto.builder()
-				.firstName(updatedEmployee.getFirstName())
-				.lastName(updatedEmployee.getLastName())
-				.dept(updatedEmployee.getDept())
-				.email(updatedEmployee.getEmail())
-				.salary(updatedEmployee.getSalary())
-				.id(updatedEmployee.getId())
+
+		Employee updatedEmployee = employeeRepository.save(employee);
+
+		return EmployeeResponseDto.builder().firstName(updatedEmployee.getFirstName())
+				.lastName(updatedEmployee.getLastName()).dept(updatedEmployee.getDept())
+				.email(updatedEmployee.getEmail()).salary(updatedEmployee.getSalary()).id(updatedEmployee.getId())
 				.build();
 	}
-		
+
 }
